@@ -32,33 +32,20 @@ bool DecoPopup::init(EditorUI* ui, CCArray* selection) {
     m_opt = optionsFromSettings();
     m_info = analyzeSelection(m_selection);
 
-    this->setTitle("Deco Auto v2.1");
+    this->setTitle("Deco Auto v2.2");
 
-    // --- Resume de la selection ---
+    // --- Resume de la selection (court, pour rester lisible) ---
     auto info = Label::createRich(
-        fmt::format(
-            "Selection : <cg>{}</c> blocs, <cr>{}</c> pics, <cy>{}</c> autres",
-            m_info.solids, m_info.hazards, m_info.others
-        ),
+        fmt::format("<cg>{}</c> blocs  <cr>{}</c> pics  <cy>{}</c> autres", m_info.solids, m_info.hazards, m_info.others),
         "chatFont.fnt"
     );
-    info->setScale(0.7f);
-    m_mainLayer->addChildAtPosition(info, Anchor::Top, {0.f, -44.f});
+    info->setScale(0.6f);
+    m_mainLayer->addChildAtPosition(info, Anchor::Top, {0.f, -42.f});
 
-    // --- Objets de deco trouves dans le jeu ---
-    auto const& cat = getDecoCatalog();
-    m_info2 = Label::createRich(
-        fmt::format(
-            "Objets deco du jeu : <cj>{}</c> glows, <cj>{}</c> particules, <cj>{}</c> suspensions, <cj>{}</c> formes",
-            cat.glow.size(), cat.particle.size(), cat.hanging.size(), cat.shape.size()
-        ),
-        "chatFont.fnt"
-    );
-    m_info2->setScale(0.55f);
-    if (cat.glow.empty() && cat.particle.empty() && cat.hanging.empty() && cat.shape.empty()) {
-        m_info2->setRichText("<cr>Aucun objet deco trouve</c> : " + getDecoCatalogStats() + ". Envoie une capture !");
-    }
-    m_mainLayer->addChildAtPosition(m_info2, Anchor::Top, {0.f, -60.f});
+    // --- Objets du style choisi (mis a jour quand on change de style) ---
+    m_info2 = Label::createRich("", "chatFont.fnt");
+    m_info2->setScale(0.5f);
+    m_mainLayer->addChildAtPosition(m_info2, Anchor::Top, {0.f, -56.f});
 
     // --- Styles ---
     for (int i = 0; i < 4; ++i) {
@@ -133,9 +120,9 @@ bool DecoPopup::init(EditorUI* ui, CCArray* selection) {
 
     // --- Indications ---
     m_tip = Label::createRich("", "chatFont.fnt");
-    m_tip->setMaxWidth(390.f / 0.6f);
+    m_tip->setMaxWidth(380.f / 0.5f);
     m_tip->setAlignment(Label::Alignment::Center);
-    m_tip->setScale(0.6f);
+    m_tip->setScale(0.5f);
     m_mainLayer->addChildAtPosition(m_tip, Anchor::Center, {0.f, -100.f});
 
     // --- Generer ---
@@ -193,24 +180,27 @@ void DecoPopup::updateLabels() {
 }
 
 void DecoPopup::refreshTip() {
+    auto const& cat = getDecoCatalog(m_opt.style);
+    if (m_info2) {
+        m_info2->setRichText(fmt::format(
+            "Objets du style : <cj>{}</c> glows, <cj>{}</c> particules, <cj>{}</c> suspensions, <cj>{}</c> formes",
+            cat.glow.size(), cat.particle.size(), cat.hanging.size(), cat.shape.size()
+        ));
+    }
     if (!m_tip) return;
     std::string tip;
     double seconds = m_info.widthUnits / speedUnits(m_speedIndex);
 
     if (m_info.total == 0) {
-        tip = "<cr>Rien n'est selectionne.</c> Ferme, selectionne ton gameplay puis reviens.";
+        tip = "<cr>Rien n'est selectionne.</c>";
     }
     else if (m_info.solids == 0 && (m_opt.glow || m_opt.hanging)) {
-        tip = "<cr>Aucun bloc solide</c> : le glow et les suspensions auront peu d'effet.";
+        tip = "<cr>Aucun bloc solide</c> : peu de glow et de suspensions.";
     }
     else {
-        tip = fmt::format(
-            "Section de ~{:.1f} s. Mets le <cy>BPM de ta musique</c> et la <cy>vitesse</c> de cette partie pour que les effets tombent en rythme.",
-            seconds
-        );
-        if (m_opt.gradients) tip += " Les degrades changent aussi le fond et le sol.";
+        tip = fmt::format("Section de ~{:.1f} s. Regle le <cy>BPM</c> et la <cy>vitesse</c> de ta musique.", seconds);
     }
-    tip += "\n<cl>Ctrl+Z enleve la deco. Les couleurs de depart restent : change-les dans Color.</c>";
+    tip += "\n<cl>Ctrl+Z enleve la deco.</c>";
     m_tip->setRichText(tip);
 }
 

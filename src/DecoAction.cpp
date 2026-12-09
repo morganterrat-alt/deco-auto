@@ -128,9 +128,9 @@ ApplyResult applyDeco(EditorUI* ui, CCArray* selection, deco::Options opt) {
         return out;
     }
 
-    auto const& assets = getDecoCatalog();
+    auto const& assets = getDecoCatalog(opt.style);
     if (assets.glow.empty() && assets.particle.empty() && assets.hanging.empty() && assets.shape.empty()) {
-        out.message = "Aucun objet de deco trouve (" + getDecoCatalogStats() + ")";
+        out.message = "Aucun objet de deco pour ce style.";
         return out;
     }
 
@@ -250,7 +250,7 @@ ApplyResult applyDeco(EditorUI* ui, CCArray* selection, deco::Options opt) {
     out.ok = true;
     out.stats = res;
     out.message = fmt::format(
-        "{} objets de deco + {} triggers ajoutes{}",
+        "{} deco + {} effets ajoutes{}",
         res.glow + res.hanging + res.particles + res.shapes,
         res.triggers,
         res.capped ? " (limite atteinte)" : ""

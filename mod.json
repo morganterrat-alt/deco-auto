@@ -5,7 +5,7 @@
 	},
 	"id": "ozyx.deco-auto",
 	"name": "Deco Auto",
-	"version": "v2.1.0",
+	"version": "v2.2.0",
 	"developer": "Ozyx Studio",
 	"description": "Genere la deco, les couleurs et les effets en rythme autour de ton gameplay dans l'editeur.",
 	"dependencies": {
