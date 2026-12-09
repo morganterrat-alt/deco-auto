@@ -250,7 +250,7 @@ ApplyResult applyDeco(EditorUI* ui, CCArray* selection, deco::Options opt) {
     out.stats = res;
     out.message = fmt::format(
         "{} deco + {} effets ajoutes{}",
-        res.contours + res.structure + res.details + res.particles + res.shapes,
+        res.contours + res.structure + res.details + res.particles + res.shapes + res.farShapes + res.floaters,
         res.triggers,
         res.capped ? " (limite atteinte)" : ""
     );

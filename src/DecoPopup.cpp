@@ -10,9 +10,9 @@ using namespace geode::prelude;
 namespace {
     char const* PRESET_NAMES[4] = {"Neon", "Sombre", "Pastel", "Demon"};
     // 5 couches de deco (colonne gauche) puis 5 effets (colonne droite)
-    char const* LAYER_NAMES[10] = {
-        "Contours lumineux", "Structure", "Details sur les bords", "Particules", "Formes de fond",
-        "Effets en rythme", "Fond en profondeur", "Flash + tremblement", "Apparition animee", "Degrades",
+    char const* LAYER_NAMES[11] = {
+        "Contours lumineux", "Structure", "Details sur les bords", "Particules", "Fond anime",
+        "Effets en rythme", "Fond en profondeur", "Flash + tremblement", "Zoom camera", "Apparition animee", "Degrades",
     };
     char const* DENSITY_NAMES[3] = {"Densite : Legere", "Densite : Normale", "Densite : Dense"};
 }
@@ -36,7 +36,7 @@ bool DecoPopup::init(EditorUI* ui, CCArray* selection) {
     m_opt = optionsFromSettings();
     m_info = analyzeSelection(m_selection);
 
-    this->setTitle("Deco Auto v3");
+    this->setTitle("Deco Auto v3.1");
 
     // --- Resume de la selection ---
     auto info = Label::createRich(
@@ -68,7 +68,7 @@ bool DecoPopup::init(EditorUI* ui, CCArray* selection) {
     // --- Interrupteurs : 5 a gauche (deco), 5 a droite (effets) ---
     for (int i = 0; i < LAYERS; ++i) {
         float x = i < 5 ? -200.f : 20.f;
-        float y = 54.f - (i % 5) * 22.f;
+        float y = 54.f - (i < 5 ? i : i - 5) * 20.f;
         auto toggler = Toggler::createWithStandardSprites(0.5f, [this, i](Toggler*, bool on) {
             if (auto flag = this->layerFlag(i)) *flag = on;
             this->refreshTip();
@@ -88,7 +88,7 @@ bool DecoPopup::init(EditorUI* ui, CCArray* selection) {
         m_opt.density = (m_opt.density + 1) % 3;
         this->updateLabels();
     });
-    m_mainLayer->addChildAtPosition(densityBtn, Anchor::Center, {-100.f, -62.f});
+    m_mainLayer->addChildAtPosition(densityBtn, Anchor::Center, {-100.f, -70.f});
 
     m_speedSpr = ButtonSprite::create(speedName(1), "bigFont.fnt", "GJ_button_05.png", 0.6f);
     m_speedSpr->setScale(0.55f);
@@ -97,7 +97,7 @@ bool DecoPopup::init(EditorUI* ui, CCArray* selection) {
         this->updateLabels();
         this->refreshTip();
     });
-    m_mainLayer->addChildAtPosition(speedBtn, Anchor::Center, {100.f, -62.f});
+    m_mainLayer->addChildAtPosition(speedBtn, Anchor::Center, {100.f, -70.f});
 
     // --- BPM ---
     auto minusSpr = ButtonSprite::create("-", "bigFont.fnt", "GJ_button_04.png", 0.6f);
@@ -106,11 +106,11 @@ bool DecoPopup::init(EditorUI* ui, CCArray* selection) {
         m_opt.bpm = std::max(60, m_opt.bpm - 5);
         this->updateLabels();
     });
-    m_mainLayer->addChildAtPosition(minusBtn, Anchor::Center, {-65.f, -90.f});
+    m_mainLayer->addChildAtPosition(minusBtn, Anchor::Center, {-65.f, -96.f});
 
     m_bpmLabel = Label::create("BPM : 140", "bigFont.fnt");
     m_bpmLabel->setScale(0.42f);
-    m_mainLayer->addChildAtPosition(m_bpmLabel, Anchor::Center, {0.f, -90.f});
+    m_mainLayer->addChildAtPosition(m_bpmLabel, Anchor::Center, {0.f, -96.f});
 
     auto plusSpr = ButtonSprite::create("+", "bigFont.fnt", "GJ_button_04.png", 0.6f);
     plusSpr->setScale(0.55f);
@@ -118,14 +118,14 @@ bool DecoPopup::init(EditorUI* ui, CCArray* selection) {
         m_opt.bpm = std::min(300, m_opt.bpm + 5);
         this->updateLabels();
     });
-    m_mainLayer->addChildAtPosition(plusBtn, Anchor::Center, {65.f, -90.f});
+    m_mainLayer->addChildAtPosition(plusBtn, Anchor::Center, {65.f, -96.f});
 
     // --- Indications (courtes) ---
     m_tip = Label::createRich("", "chatFont.fnt");
     m_tip->setMaxWidth(400.f / 0.5f);
     m_tip->setAlignment(Label::Alignment::Center);
     m_tip->setScale(0.5f);
-    m_mainLayer->addChildAtPosition(m_tip, Anchor::Center, {0.f, -116.f});
+    m_mainLayer->addChildAtPosition(m_tip, Anchor::Center, {0.f, -120.f});
 
     // --- Generer ---
     auto genSpr = ButtonSprite::create("Generer", "goldFont.fnt", "GJ_button_01.png", 0.9f);
@@ -149,8 +149,9 @@ bool* DecoPopup::layerFlag(int index) {
         case 5: return &m_opt.beatFx;
         case 6: return &m_opt.parallax;
         case 7: return &m_opt.flash;
-        case 8: return &m_opt.entrance;
-        case 9: return &m_opt.gradients;
+        case 8: return &m_opt.zoom;
+        case 9: return &m_opt.entrance;
+        case 10: return &m_opt.gradients;
         default: return nullptr;
     }
 }
@@ -162,7 +163,7 @@ void DecoPopup::applyPreset(int preset) {
         if (auto flag = layerFlag(i)) *flag = true;
     }
     m_opt.density = preset == 3 ? 2 : 1;
-    if (preset == 2) m_opt.flash = false; // pastel : plus doux
+    if (preset == 2) m_opt.flash = m_opt.zoom = false; // pastel : plus doux
 
     for (int i = 0; i < 4; ++i) {
         if (m_presetSprites[i]) {

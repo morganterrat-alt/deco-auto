@@ -121,11 +121,13 @@ namespace deco {
         constexpr int ID_ALPHA = 1007;
         constexpr int ID_ROTATE = 1346;
         constexpr int ID_SHAKE = 1520;
+        constexpr int ID_ZOOM = 1913;
+        constexpr int CH_LINE = 1002;
         constexpr int CH_BG = 1000;
         constexpr int CH_GROUND = 1001;
 
         // Z layers (enum ZLayer des bindings)
-        constexpr int B4 = -3, B3 = -1, B2 = 1, T1 = 5;
+        constexpr int B5 = -5, B4 = -3, B3 = -1, B2 = 1, T1 = 5;
 
         std::string num(double v) {
             char buf[32];
@@ -276,6 +278,14 @@ namespace deco {
             return e;
         }
 
+        ObjEntry zoomTrigger(double x, double y, double zoom, double duration, int easing) {
+            auto e = makeTrigger(ID_ZOOM, x, y);
+            e.set("371", num(zoom));
+            e.set("10", num(duration));
+            if (easing) e.set("30", std::to_string(easing));
+            return e;
+        }
+
         ObjEntry shakeTrigger(double x, double y, double strength, double interval, double duration) {
             auto e = makeTrigger(ID_SHAKE, x, y);
             e.set("75", num(strength));
@@ -320,6 +330,7 @@ namespace deco {
         int const chStructure = opt.colorBase + 2;
         int const chShape = opt.colorBase + 3;
         int const chDetail = opt.colorBase + 4;
+        int const chFar = opt.colorBase + 5;
         int const d = std::clamp(opt.density, 0, 2);
         bool const pastel = opt.style == Style::Pastel;
 
@@ -334,6 +345,8 @@ namespace deco {
         res.startColors.push_back({chStructure, structureColor, false, 1.0});
         res.startColors.push_back({chShape, shapeColor, true, pastel ? 0.45 : 0.3});
         res.startColors.push_back({chDetail, detailColor, false, 1.0});
+        RGB farColor = pastel ? mixWhite(palette[1], 0.4) : palette[1];
+        res.startColors.push_back({chFar, farColor, true, pastel ? 0.3 : 0.2});
 
         // --- Groupes ---
         std::vector<int> freeGroups;
@@ -343,6 +356,8 @@ namespace deco {
         auto takeGroup = [&]() { return nextGroup < freeGroups.size() ? freeGroups[nextGroup++] : 0; };
         int const groupParticles = takeGroup();
         int const groupShapes = takeGroup();
+        int const groupFar = takeGroup();
+        int const groupFloat = takeGroup();
 
         // --- Lecture du niveau ---
         Grid grid;
@@ -634,42 +649,63 @@ namespace deco {
             }
         }
 
-        // 5) Grandes formes de fond, dans la hauteur visible, espacees entre elles
-        struct Placed { double x, y, r; };
-        std::vector<Placed> placedShapes;
+        // 5) Fond : 3 plans qui bougent a des vitesses differentes
+        //    - formes proches (B4), formes lointaines plus petites et plus pales (B5),
+        //    - objets qui flottent entre les deux.
         if (opt.shapes && !assets.shape.empty()) {
-            auto theme = pickTheme(assets.shape, 3);
-            double step = CELL * (d == 0 ? 10 : (d == 1 ? 7 : 5));
+            struct Placed { double x, y, r; };
             // avec l'effet de profondeur, le fond avance avec le joueur : on le place un peu plus tot
-            double span = (maxX - minX) * (opt.parallax ? 0.8 : 1.0);
-            for (double x = minX; x <= minX + span + 1 && !full(); x += step) {
-                int col = grid.cx(x);
-                auto bIt = band.find(std::clamp(col, cx0, cx1));
-                if (bIt == band.end()) continue;
-                double lo = grid.bottom(bIt->second.first), hi = grid.bottom(bIt->second.second + 1);
-                double height = hi - lo;
-                for (int tries = 0; tries < 6; ++tries) {
-                    auto const& a = pick(theme);
-                    double target = std::min(randf(80, 170), height * 0.7);
-                    double s = fitScale(a, target, 0.2, 12.0);
-                    double r = std::max(a.w, a.h) * s / 2;
-                    double sx = x + randf(-step * 0.35, step * 0.35);
-                    double sy = randf(lo + r * 0.5, hi - r * 0.5);
-                    bool ok = true;
-                    for (auto const& p : placedShapes) {
-                        double dd = std::hypot(p.x - sx, p.y - sy);
-                        if (dd < (p.r + r) * 0.8) ok = false;
+            auto layer = [&](std::vector<Asset> const& theme, double stepCells, double minSize, double maxSize,
+                             double spread, int channel, int zLayer, int zOrder, int group, double parallaxMod,
+                             int& counter) {
+                std::vector<Placed> placed;
+                double step = CELL * stepCells;
+                double span = (maxX - minX) * (opt.parallax ? (1.0 - parallaxMod) : 1.0);
+                for (double x = minX - step; x <= minX + span + step && !full(); x += step) {
+                    int col = std::clamp(grid.cx(x), cx0, cx1);
+                    auto bIt = band.find(col);
+                    if (bIt == band.end()) continue;
+                    double lo = grid.bottom(bIt->second.first) - spread;
+                    double hi = grid.bottom(bIt->second.second + 1) + spread;
+                    double height = hi - lo;
+                    for (int tries = 0; tries < 6; ++tries) {
+                        auto const& a = pick(theme);
+                        double target = std::min(randf(minSize, maxSize), height * 0.8);
+                        double sc = fitScale(a, target, 0.15, 12.0);
+                        double r = std::max(a.w, a.h) * sc / 2;
+                        double px = x + randf(-step * 0.4, step * 0.4);
+                        double py = randf(lo + r * 0.3, hi - r * 0.3);
+                        bool ok = true;
+                        for (auto const& p : placed) {
+                            if (std::hypot(p.x - px, p.y - py) < (p.r + r) * 0.55) ok = false;
+                        }
+                        if (!ok) {
+                            res.skippedOverlap++;
+                            continue;
+                        }
+                        placed.push_back({px, py, r});
+                        res.objects.push_back(makeDeco(a.id, px, py, std::round(randf(0, 360)), sc, sc,
+                            channel, zLayer, zOrder, {group}));
+                        counter++;
+                        break;
                     }
-                    if (!ok) {
-                        res.skippedOverlap++;
-                        continue;
-                    }
-                    placedShapes.push_back({sx, sy, r});
-                    res.objects.push_back(makeDeco(a.id, sx, sy, std::round(randf(0, 360)), s, s,
-                        chShape, B4, -20, {groupShapes}));
-                    res.shapes++;
-                    break;
                 }
+            };
+
+            auto nearTheme = pickTheme(assets.shape, 3);
+            auto farTheme = pickTheme(assets.shape, 3);
+            double nearStep = d == 0 ? 6 : (d == 1 ? 4 : 3);
+            double farStep = d == 0 ? 4.5 : (d == 1 ? 3 : 2.2);
+            layer(nearTheme, nearStep, 70, 150, CELL, chShape, B4, -20, groupShapes, 0.25, res.shapes);
+            layer(farTheme, farStep, 40, 100, CELL * 2, chFar, B5, -30, groupFar, 0.5, res.farShapes);
+
+            // objets qui flottent dans le fond (pas de contrainte avec le gameplay : ils sont derriere)
+            std::vector<Asset> floatPool = assets.sparkle;
+            floatPool.insert(floatPool.end(), assets.particle.begin(), assets.particle.end());
+            if (!floatPool.empty()) {
+                auto floatTheme = pickTheme(floatPool, 3);
+                double fStep = d == 0 ? 3.5 : (d == 1 ? 2.5 : 1.8);
+                layer(floatTheme, fStep, 18, 34, CELL, chParticle, B4, -15, groupFloat, 0.12, res.floaters);
             }
         }
 
@@ -714,17 +750,57 @@ namespace deco {
             }
             if (groupShapes > 0 && res.shapes > 0) {
                 for (double x = startX; x <= endX; x += beatUnits * 8) {
-                    if (!addTrigger(rotateTrigger(x, rowY(4), groupShapes, chance(0.5) ? 45 : -45, beatTime * 8))) break;
+                    if (!addTrigger(rotateTrigger(x, rowY(4), groupShapes, 45, beatTime * 8))) break;
                 }
             }
+            // le plan lointain tourne dans l'autre sens et "respire" (transparence)
+            if (groupFar > 0 && res.farShapes > 0) {
+                bool dim = true;
+                for (double x = startX; x <= endX; x += beatUnits * 8) {
+                    if (!addTrigger(rotateTrigger(x, rowY(5), groupFar, -30, beatTime * 8))) break;
+                }
+                for (double x = startX; x <= endX; x += beatUnits * 4) {
+                    if (!addTrigger(alphaTrigger(x, rowY(6), groupFar, dim ? 0.45 : 1.0, beatTime * 4))) break;
+                    dim = !dim;
+                }
+            }
+            // les objets du fond flottent : vague lente haut / bas + leger balancement
+            if (groupFloat > 0 && res.floaters > 0) {
+                int k = 0;
+                for (double x = startX; x <= endX; x += beatUnits * 4, ++k) {
+                    double dy = (k % 2 == 0) ? 20 : -20;
+                    double dxs = (k % 4 < 2) ? 8 : -8;
+                    if (!addTrigger(moveTrigger(x, rowY(7), groupFloat, dxs, dy, beatTime * 4, 13))) break;
+                }
+            }
+            // la ligne du sol pulse sur chaque mesure
+            for (double x = startX; x <= endX; x += beatUnits * 4) {
+                if (!addTrigger(pulseTrigger(x, rowY(8), CH_LINE, mixWhite(contourColor, 0.5), 0.0, 0.05, beatTime * 1.5))) break;
+            }
         }
-        row = 5;
+        row = 9;
 
         // 7) Fond qui defile plus lentement que le joueur (profondeur)
-        if (opt.parallax && groupShapes > 0 && res.shapes > 0) {
-            addTrigger(parallaxTrigger(startX, rowY(row), groupShapes, 0.25, sectionTime + 2.0));
+        if (opt.parallax) {
+            if (groupShapes > 0 && res.shapes > 0)
+                addTrigger(parallaxTrigger(startX, rowY(row), groupShapes, 0.25, sectionTime + 2.0));
+            if (groupFar > 0 && res.farShapes > 0)
+                addTrigger(parallaxTrigger(startX, rowY(row + 1), groupFar, 0.5, sectionTime + 2.0));
+            if (groupFloat > 0 && res.floaters > 0)
+                addTrigger(parallaxTrigger(startX, rowY(row + 2), groupFloat, 0.12, sectionTime + 2.0));
         }
-        row++;
+        row += 3;
+
+        // Zoom camera : petit coup de zoom sur les temps forts, puis retour
+        if (opt.zoom) {
+            int every = d == 0 ? 32 : (d == 1 ? 16 : 8);
+            double strong = d == 2 ? 1.12 : 1.07;
+            for (double x = startX + beatUnits * every; x <= endX; x += beatUnits * every) {
+                if (!addTrigger(zoomTrigger(x, rowY(row), strong, 0.12, 3))) break;
+                if (!addTrigger(zoomTrigger(x + beatUnits, rowY(row + 1), 1.0, beatTime * 2, 13))) break;
+            }
+        }
+        row += 2;
 
         // 8) Flash du fond + tremblement de camera sur les temps forts
         if (opt.flash) {

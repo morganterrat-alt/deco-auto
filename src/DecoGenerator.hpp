@@ -77,10 +77,11 @@ namespace deco {
         bool flash = true;      // flash du fond + tremblement camera sur les temps forts
         bool entrance = true;   // la deco apparait en fondu en glissant
         bool parallax = true;   // le fond defile plus lentement (effet de profondeur)
+        bool zoom = true;       // petit zoom camera sur les temps forts
         bool gradients = true;  // degrades de couleurs (deco + fond et sol)
 
         int density = 1;        // 0 legere, 1 normale, 2 dense
-        int colorBase = 50;     // contours = base, particules +1, structure +2, formes +3, details +4
+        int colorBase = 50;     // contours = base, particules +1, structure +2, formes +3, details +4, fond lointain +5
         std::vector<int> groups;// groupes libres fournis par l'editeur (animations)
         int bpm = 140;
         double unitsPerSecond = 311.58; // vitesse 1x
@@ -92,6 +93,7 @@ namespace deco {
         std::vector<ObjEntry> objects;
         std::vector<StartColor> startColors;
         int contours = 0, structure = 0, details = 0, particles = 0, shapes = 0, triggers = 0;
+        int farShapes = 0, floaters = 0;
         int skippedOverlap = 0;
         bool capped = false;
     };

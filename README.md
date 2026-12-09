@@ -1,4 +1,4 @@
-# Deco Auto v3 : mod Geometry Dash (Windows)
+# Deco Auto v3.1 : mod Geometry Dash (Windows)
 
 Mod Geode qui genere la deco autour du gameplay dans l'editeur de niveaux, avec des indications.
 Fait pour Geometry Dash 2.2091 et Geode 6.1.0.
@@ -39,21 +39,23 @@ Si la pastille est rouge, ouvre le run, copie le message d'erreur et renvoie-le 
 - Structure : sous une plateforme au-dessus du vide, il prolonge vers le bas ; s'il y a du gameplay dessous, il met seulement une chaine ou une epine qui pend.
 - Details (herbe, petits objets) poses sur le dessus des blocs.
 - Particules dans l'air, jamais collees au gameplay, une seule par case.
-- Grandes formes de fond espacees entre elles.
+- Fond anime sur 3 plans : formes proches, formes lointaines plus pales, objets qui flottent entre les deux.
 
 ### Effets
 
 - Pulses sur chaque temps, particules qui flottent, formes qui tournent.
-- Fond en profondeur : les formes de fond defilent plus lentement que le joueur.
+- Fond en profondeur : chaque plan du fond defile a sa propre vitesse.
+- Le plan lointain tourne et respire (transparence), les objets du fond flottent, la ligne du sol pulse.
+- Zoom camera : petit coup de zoom sur les temps forts.
 - Flash du fond + tremblement de camera sur les temps forts.
 - Apparition animee : la deco arrive en fondu en remontant quand le joueur approche.
 - Degrades de couleurs sur la deco, le fond et le sol.
 
-Les couleurs de depart des canaux 50 a 54 sont reglees selon le style (Ctrl+Z ne les annule pas : modifie-les dans le menu Color).
+Les couleurs de depart des canaux 50 a 55 sont reglees selon le style (Ctrl+Z ne les annule pas : modifie-les dans le menu Color).
 
 ### Reglages du mod
 
-Menu Geode > Deco Auto > reglages : premier canal de couleur (si 50 a 54 sont deja utilises), BPM par defaut, limite d'objets.
+Menu Geode > Deco Auto > reglages : premier canal de couleur (si 50 a 55 sont deja utilises), BPM par defaut, limite d'objets.
 
 ## A savoir
 

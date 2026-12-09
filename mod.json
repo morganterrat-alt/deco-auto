@@ -5,7 +5,7 @@
 	},
 	"id": "ozyx.deco-auto",
 	"name": "Deco Auto",
-	"version": "v3.0.0",
+	"version": "v3.1.0",
 	"developer": "Ozyx Studio",
 	"description": "Lit ton gameplay et genere autour la deco, les couleurs et les effets en rythme.",
 	"dependencies": {
@@ -14,7 +14,7 @@
 	"settings": {
 		"color-base": {
 			"name": "Premier canal de couleur",
-			"description": "La deco utilise 5 canaux a partir de celui-ci (par defaut 50 contours, 51 particules, 52 structure, 53 formes, 54 details). Change-le si ton niveau utilise deja ces canaux.",
+			"description": "La deco utilise 6 canaux a partir de celui-ci (par defaut 50 contours, 51 particules, 52 structure, 53 formes, 54 details, 55 fond lointain). Change-le si ton niveau utilise deja ces canaux.",
 			"type": "int",
 			"default": 50,
 			"min": 1,

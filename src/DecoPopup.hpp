@@ -8,7 +8,7 @@
 
 class DecoPopup : public geode::Popup {
 protected:
-    static constexpr int LAYERS = 10;
+    static constexpr int LAYERS = 11;
 
     EditorUI* m_ui = nullptr;
     geode::Ref<cocos2d::CCArray> m_selection;
