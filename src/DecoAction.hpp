@@ -8,8 +8,8 @@ struct SelectionInfo {
     int solids = 0;
     int hazards = 0;
     int others = 0;
-    double lengthBlocks = 0; // largeur de la selection en blocs
-    double seconds = 0;      // duree approximative a vitesse 1x
+    double seconds = 0; // duree approximative a la vitesse choisie
+    double widthUnits = 0;
 };
 
 // Analyse la selection pour afficher des indications.
@@ -21,9 +21,13 @@ struct ApplyResult {
     deco::Result stats;
 };
 
-// Genere la deco autour des objets selectionnes et l'ajoute au niveau
-// (une seule action annulable avec Ctrl+Z).
+// Genere la deco et les effets autour des objets selectionnes et les ajoute
+// au niveau (une seule action annulable avec Ctrl+Z, sauf les couleurs de depart).
 ApplyResult applyDeco(EditorUI* ui, cocos2d::CCArray* selection, deco::Options opt);
 
 // Lit les reglages du mod dans des Options.
 deco::Options optionsFromSettings();
+
+// Vitesses de GD (unites par seconde) et leurs noms.
+double speedUnits(int speedIndex);
+char const* speedName(int speedIndex);

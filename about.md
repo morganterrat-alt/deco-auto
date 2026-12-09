@@ -1,12 +1,12 @@
-# Deco Auto
+# Deco Auto v2
 
-Selectionne ton gameplay dans l'editeur, appuie sur **Deco**, choisis un style et genere la deco automatiquement.
+Selectionne ton gameplay dans l'editeur, appuie sur **Deco**, choisis un style (Neon, Sombre, Pastel, Demon) et genere.
 
-- **Halo neon** : un contour lumineux derriere chaque bloc et chaque pic
-- **Piliers** : remplit sous les plateformes au-dessus du vide
-- **Particules** : petits losanges dans l'air, jamais colles au gameplay
-- **Formes de fond** : grandes formes en arriere-plan
+- **Glow** : de vrais objets lumineux du jeu derriere les blocs en bordure
+- **Suspensions** : pics et chaines de deco qui pendent sous les plateformes flottantes
+- **Particules** : petits objets de deco dans l'air, qui flottent en rythme
+- **Formes de fond** : grands objets de deco qui tournent lentement
+- **Effets musique** : pulses sur chaque temps, calees sur le BPM et la vitesse
+- **Degrades** : les couleurs de la deco, du fond et du sol glissent le long du niveau
 
-Toute la deco est **non touchable** : elle ne change jamais le gameplay. Ctrl+Z annule tout d'un coup.
-
-Couleurs : canaux 50 (halo), 51 (particules), 52 (piliers), 53 (formes). Modifiable dans les reglages du mod.
+Le mod n'utilise que des objets que le jeu classe en **Decoration** : ils n'ont pas de hitbox et ne peuvent jamais tuer le joueur. Ctrl+Z enleve tout d'un coup.

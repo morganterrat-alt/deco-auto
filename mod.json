@@ -5,58 +5,34 @@
 	},
 	"id": "ozyx.deco-auto",
 	"name": "Deco Auto",
-	"version": "v1.0.0",
+	"version": "v2.0.0",
 	"developer": "Ozyx Studio",
-	"description": "Genere automatiquement la deco autour de ton gameplay dans l'editeur, avec des conseils.",
+	"description": "Genere la deco, les couleurs et les effets en rythme autour de ton gameplay dans l'editeur.",
 	"dependencies": {
 		"geode.node-ids": ">=v1.24.0"
 	},
 	"settings": {
 		"color-base": {
 			"name": "Premier canal de couleur",
-			"description": "La deco utilise 4 canaux a partir de celui-ci (par defaut 50, 51, 52, 53). Regle leurs couleurs dans le menu Color de l'editeur.",
+			"description": "La deco utilise 4 canaux a partir de celui-ci (par defaut 50 glow, 51 particules, 52 suspensions, 53 formes). Change-le si ton niveau utilise deja ces canaux.",
 			"type": "int",
 			"default": 50,
 			"min": 1,
 			"max": 996
 		},
-		"deco-group": {
-			"name": "Groupe de la deco",
-			"description": "Groupe ajoute a toute la deco generee pour la selectionner ou l'animer facilement. 0 = aucun groupe.",
+		"default-bpm": {
+			"name": "BPM par defaut",
+			"description": "BPM propose a l'ouverture de la fenetre (tempo de ta musique).",
 			"type": "int",
-			"default": 0,
-			"min": 0,
-			"max": 9999
-		},
-		"particle-id": {
-			"name": "ID des particules",
-			"description": "ID de l'objet utilise pour les petites particules flottantes. Trouve un ID dans l'editeur (bouton Info sur un objet) pour changer le style.",
-			"type": "int",
-			"default": 1,
-			"min": 1,
-			"max": 9999
-		},
-		"pillar-id": {
-			"name": "ID des piliers",
-			"description": "ID du bloc utilise pour remplir sous les plateformes.",
-			"type": "int",
-			"default": 1,
-			"min": 1,
-			"max": 9999
-		},
-		"shape-id": {
-			"name": "ID des formes de fond",
-			"description": "ID de l'objet utilise pour les grandes formes en arriere-plan.",
-			"type": "int",
-			"default": 1,
-			"min": 1,
-			"max": 9999
+			"default": 140,
+			"min": 60,
+			"max": 300
 		},
 		"max-objects": {
 			"name": "Limite d'objets par generation",
-			"description": "Securite pour eviter de surcharger le niveau.",
+			"description": "Securite pour eviter de surcharger le niveau (deco + triggers).",
 			"type": "int",
-			"default": 3000,
+			"default": 4000,
 			"min": 50,
 			"max": 20000
 		}

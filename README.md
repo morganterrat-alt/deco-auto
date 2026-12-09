@@ -1,4 +1,4 @@
-# Deco Auto : mod Geometry Dash (Windows)
+# Deco Auto v2 : mod Geometry Dash (Windows)
 
 Mod Geode qui genere la deco autour du gameplay dans l'editeur de niveaux, avec des indications.
 Fait pour Geometry Dash 2.2091 et Geode 6.1.0.
@@ -25,32 +25,24 @@ Si la pastille est rouge, ouvre le run, copie le message d'erreur et renvoie-le 
 
 ## 3. Utiliser le mod
 
-1. Dans l'editeur, selectionne la partie de gameplay a decorer (blocs, pics, orbes...).
+1. Dans l'editeur, selectionne la partie de gameplay a decorer (blocs, pics...).
 2. Clique sur le bouton vert **Deco** en haut a gauche (a cote d'Annuler / Refaire).
-3. Choisis un style :
-   - **Neon** : halo lumineux + particules
-   - **Structure** : halo + piliers sous les plateformes au-dessus du vide
-   - **Abstrait** : grandes formes de fond + particules
-   - **Demon** : tout, en dense
-4. Ajuste les cases et la densite si besoin, lis le conseil affiche, puis **Generer**.
-5. La deco creee reste selectionnee : Suppr pour l'effacer, ou Ctrl+Z. Regenerer donne une nouvelle variante (placement aleatoire).
+3. Choisis un style : **Neon**, **Sombre**, **Pastel** ou **Demon** (plus dense).
+4. Regle le **BPM** de ta musique et la **vitesse** de cette partie (0.5x a 4x) pour que les effets tombent en rythme.
+5. Active ou coupe les couches : Glow, Suspensions, Particules, Formes de fond, Effets musique, Degrades.
+6. Clique sur **Generer**. La deco creee reste selectionnee : Suppr ou Ctrl+Z pour l'enlever. Chaque generation pioche d'autres objets.
 
-### Les couleurs
+La premiere ouverture de la fenetre peut prendre une seconde : le mod fait la liste des objets de deco du jeu.
 
-La deco utilise 4 canaux de couleur (bouton couleurs de l'editeur) :
+### Ce que le mod cree
 
-| Canal | Utilise pour | Conseil |
-|---|---|---|
-| 50 | Halo | couleur vive, cocher Blending |
-| 51 | Particules | blanc ou couleur claire |
-| 52 | Piliers | sombre, proche du fond |
-| 53 | Formes de fond | opacite 20 a 40 % |
+- Uniquement des objets que le jeu classe en **Decoration** : pas de hitbox, ils ne peuvent pas tuer le joueur.
+- Des triggers au-dessus de la section : pulses sur chaque temps, particules qui flottent, formes qui tournent, couleurs qui changent en degrade (deco, fond et sol).
+- Les couleurs de depart des canaux 50 a 53 sont reglees automatiquement selon le style. Ctrl+Z ne les remet pas a zero : modifie-les dans le menu Color si besoin.
 
 ### Reglages du mod
 
-Menu Geode > Deco Auto > reglages : premier canal de couleur, groupe a ajouter a toute la deco (pratique pour l'animer avec un trigger), ID des objets utilises pour les particules, piliers et formes, limite d'objets.
-
-Astuce : pour un style plus perso, remplace l'ID des particules par un objet de deco que tu aimes (bouton Info sur un objet dans l'editeur pour voir son ID).
+Menu Geode > Deco Auto > reglages : premier canal de couleur (si 50 a 53 sont deja utilises), BPM par defaut, limite d'objets.
 
 ## A savoir
 
