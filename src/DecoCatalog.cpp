@@ -24,8 +24,8 @@ namespace {
 
     deco::Assets buildCatalog() {
         deco::Assets out;
-        // reserve : objets de deco tries par taille si les mots-cles ne suffisent pas
-        std::vector<deco::Asset> small, medium, big;
+        // reserve (pas de nom "small" : c'est une macro Windows)
+        std::vector<deco::Asset> smallList, mediumList, bigList;
 
         auto toolbox = ObjectToolbox::sharedState();
         if (!toolbox) return out;
@@ -67,16 +67,16 @@ namespace {
             else if (particleWord && maxDim <= 40) out.particle.push_back(a);
             else if (shapeWord || maxDim >= 60) out.shape.push_back(a);
 
-            if (maxDim <= 24) small.push_back(a);
-            else if (maxDim >= 60) big.push_back(a);
-            else medium.push_back(a);
+            if (maxDim <= 24) smallList.push_back(a);
+            else if (maxDim >= 60) bigList.push_back(a);
+            else mediumList.push_back(a);
         }
 
         // Si une categorie est vide, on se rabat sur des objets deco de la bonne taille.
-        if (out.particle.empty()) out.particle = small;
-        if (out.shape.empty()) out.shape = big;
+        if (out.particle.empty()) out.particle = smallList;
+        if (out.shape.empty()) out.shape = bigList;
         if (out.hanging.empty()) {
-            for (auto const& a : medium)
+            for (auto const& a : mediumList)
                 if (a.pointy) out.hanging.push_back(a);
         }
 
