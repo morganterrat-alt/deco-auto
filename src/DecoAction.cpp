@@ -130,7 +130,7 @@ ApplyResult applyDeco(EditorUI* ui, CCArray* selection, deco::Options opt) {
 
     auto const& assets = getDecoCatalog();
     if (assets.glow.empty() && assets.particle.empty() && assets.hanging.empty() && assets.shape.empty()) {
-        out.message = "Aucun objet de deco trouve dans le jeu.";
+        out.message = "Aucun objet de deco trouve (" + getDecoCatalogStats() + ")";
         return out;
     }
 

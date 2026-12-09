@@ -32,7 +32,7 @@ bool DecoPopup::init(EditorUI* ui, CCArray* selection) {
     m_opt = optionsFromSettings();
     m_info = analyzeSelection(m_selection);
 
-    this->setTitle("Deco Auto v2");
+    this->setTitle("Deco Auto v2.1");
 
     // --- Resume de la selection ---
     auto info = Label::createRich(
@@ -55,6 +55,9 @@ bool DecoPopup::init(EditorUI* ui, CCArray* selection) {
         "chatFont.fnt"
     );
     m_info2->setScale(0.55f);
+    if (cat.glow.empty() && cat.particle.empty() && cat.hanging.empty() && cat.shape.empty()) {
+        m_info2->setRichText("<cr>Aucun objet deco trouve</c> : " + getDecoCatalogStats() + ". Envoie une capture !");
+    }
     m_mainLayer->addChildAtPosition(m_info2, Anchor::Top, {0.f, -60.f});
 
     // --- Styles ---
