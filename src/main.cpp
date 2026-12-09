@@ -25,11 +25,11 @@ class $modify(DecoEditorUI, EditorUI) {
         else {
             // Secours si Node IDs est absent
             auto winSize = CCDirector::get()->getWinSize();
-            auto menu = CCMenu::create();
-            menu->setID("deco-menu"_spr);
-            menu->setPosition({winSize.width / 2.f - 150.f, winSize.height - 22.f});
-            menu->addChild(btn);
-            this->addChild(menu, 10);
+            auto fallbackMenu = CCMenu::create();
+            fallbackMenu->setID("deco-menu"_spr);
+            fallbackMenu->setPosition({winSize.width / 2.f - 150.f, winSize.height - 22.f});
+            fallbackMenu->addChild(btn);
+            this->addChild(fallbackMenu, 10);
         }
         return true;
     }
