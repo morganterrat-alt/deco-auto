@@ -33,17 +33,20 @@ namespace deco {
         double halfW = 15, halfH = 15; // demi-taille approximative
     };
 
-    // Un objet de deco du jeu (verifie sans hitbox), avec sa taille d'origine.
+    // Un objet de deco du jeu (sans hitbox), avec la taille de son image.
     struct Asset {
         int id = 0;
         double w = 30, h = 30;
-        bool pointy = false; // pic / stalactite : a retourner quand il pend
+        bool pointy = false; // pic / epine : a retourner quand il pend
     };
 
     struct Assets {
-        std::vector<Asset> glow;     // halos lumineux, degrades
-        std::vector<Asset> particle; // petits objets
-        std::vector<Asset> hanging;  // pics, chaines... qui pendent sous les plateformes
+        std::vector<Asset> glowEdge; // degrades lumineux droits (contours)
+        std::vector<Asset> filler;   // blocs de deco pour la structure
+        std::vector<Asset> hanging;  // chaines, epines qui pendent
+        std::vector<Asset> topDetail;// herbe, petits details poses sur les blocs
+        std::vector<Asset> particle; // petits objets dans l'air
+        std::vector<Asset> sparkle;  // objets animes par le jeu (anneaux, boules qui tournent)
         std::vector<Asset> shape;    // grandes formes de fond
     };
 
@@ -63,33 +66,43 @@ namespace deco {
 
     struct Options {
         Style style = Style::Neon;
-        bool glow = true;
-        bool hanging = true;
-        bool particles = true;
-        bool shapes = true;
-        bool animations = true; // pulses au BPM + mouvements
+        // couches de deco
+        bool contours = true;   // glows colles aux bords des blocs
+        bool structure = true;  // remplissage / chaines sous les plateformes
+        bool details = true;    // herbe et details sur le dessus des blocs
+        bool particles = true;  // particules et objets animes dans l'air
+        bool shapes = true;     // grandes formes de fond
+        // effets
+        bool beatFx = true;     // pulses au BPM, particules qui flottent, formes qui tournent
+        bool flash = true;      // flash du fond + tremblement camera sur les temps forts
+        bool entrance = true;   // la deco apparait en fondu en glissant
+        bool parallax = true;   // le fond defile plus lentement (effet de profondeur)
         bool gradients = true;  // degrades de couleurs (deco + fond et sol)
+
         int density = 1;        // 0 legere, 1 normale, 2 dense
-        int colorBase = 50;     // glow = base, particules = +1, suspensions = +2, formes = +3
-        int groupParticles = 0; // groupes pour les animations (0 = pas d'animation)
-        int groupShapes = 0;
+        int colorBase = 50;     // contours = base, particules +1, structure +2, formes +3, details +4
+        std::vector<int> groups;// groupes libres fournis par l'editeur (animations)
         int bpm = 140;
         double unitsPerSecond = 311.58; // vitesse 1x
-        int maxObjects = 4000;
+        int maxObjects = 5000;
         unsigned seed = 1;
     };
 
     struct Result {
         std::vector<ObjEntry> objects;
         std::vector<StartColor> startColors;
-        int glow = 0, hanging = 0, particles = 0, shapes = 0, triggers = 0;
+        int contours = 0, structure = 0, details = 0, particles = 0, shapes = 0, triggers = 0;
+        int skippedOverlap = 0;
         bool capped = false;
     };
 
     Result generate(std::vector<SourceObj> const& src, Assets const& assets, Options const& opt);
 
-    // Palette du style (4 couleurs) : utile aussi pour l'interface.
+    // Palette du style (4 couleurs).
     std::vector<RGB> paletteFor(Style style);
+
+    // Nombre de groupes que generate() peut utiliser au maximum.
+    constexpr int MAX_GROUPS = 34;
 
     // Echelle d'un objet lue dans sa chaine (128/129 en 2.2, 32 en legacy).
     double entryScaleX(ObjEntry const& e);

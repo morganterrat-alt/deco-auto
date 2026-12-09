@@ -98,6 +98,7 @@ namespace deco {
         return e.getNum("129", legacy);
     }
 
+
     std::vector<RGB> paletteFor(Style style) {
         switch (style) {
             case Style::Neon:   return {{0, 240, 255}, {255, 40, 200}, {140, 70, 255}, {40, 110, 255}};
@@ -113,13 +114,18 @@ namespace deco {
     namespace {
         constexpr double CELL = 30.0;
 
-        // IDs des triggers et numeros de proprietes (bindings Geode, GD 2.2091)
+        // IDs des triggers (table ID -> image du jeu) et proprietes (bindings Geode)
         constexpr int ID_COLOR = 899;
         constexpr int ID_MOVE = 901;
         constexpr int ID_PULSE = 1006;
+        constexpr int ID_ALPHA = 1007;
         constexpr int ID_ROTATE = 1346;
+        constexpr int ID_SHAKE = 1520;
         constexpr int CH_BG = 1000;
         constexpr int CH_GROUND = 1001;
+
+        // Z layers (enum ZLayer des bindings)
+        constexpr int B4 = -3, B3 = -1, B2 = 1, T1 = 5;
 
         std::string num(double v) {
             char buf[32];
@@ -149,8 +155,10 @@ namespace deco {
             double ox = 0, oy = 0;
             int cx(double x) const { return (int)std::floor((x - ox) / CELL); }
             int cy(double y) const { return (int)std::floor((y - oy) / CELL); }
-            double centerX(int c) const { return ox + c * CELL + CELL / 2; }
-            double centerY(int c) const { return oy + c * CELL + CELL / 2; }
+            double left(int c) const { return ox + c * CELL; }
+            double bottom(int c) const { return oy + c * CELL; }
+            double centerX(int c) const { return left(c) + CELL / 2; }
+            double centerY(int c) const { return bottom(c) + CELL / 2; }
         };
 
         void markCells(Grid const& g, SourceObj const& o, std::set<Cell>& out) {
@@ -164,10 +172,20 @@ namespace deco {
                 for (int y = y0; y <= y1; ++y) out.insert({x, y});
         }
 
-        // Objet de deco (jamais touchable : propriete 121 "No Touch" en plus)
+        std::string groupList(std::vector<int> const& groups) {
+            std::string s;
+            for (int g : groups) {
+                if (g <= 0) continue;
+                if (!s.empty()) s += '.';
+                s += std::to_string(g);
+            }
+            return s;
+        }
+
+        // Objet de deco (jamais touchable : propriete 121 "No Touch")
         ObjEntry makeDeco(
-            int id, double x, double y, double rot, double scale,
-            int color, int zLayer, int zOrder, int group
+            int id, double x, double y, double rot, double sx, double sy,
+            int color, int zLayer, int zOrder, std::vector<int> const& groups
         ) {
             ObjEntry e;
             e.set("1", std::to_string(id));
@@ -178,11 +196,10 @@ namespace deco {
             e.set("22", std::to_string(color));
             e.set("24", std::to_string(zLayer));
             e.set("25", std::to_string(zOrder));
-            if (std::abs(scale - 1.0) > 0.001) {
-                e.set("128", num(scale));
-                e.set("129", num(scale));
-            }
-            if (group > 0) e.set("57", std::to_string(group));
+            if (std::abs(sx - 1.0) > 0.001) e.set("128", num(sx));
+            if (std::abs(sy - 1.0) > 0.001) e.set("129", num(sy));
+            auto gl = groupList(groups);
+            if (!gl.empty()) e.set("57", gl);
             e.set("121", "1");
             return e;
         }
@@ -195,11 +212,15 @@ namespace deco {
             return e;
         }
 
-        ObjEntry colorTrigger(double x, double y, int channel, RGB c, double duration, bool blending, double opacity) {
-            auto e = makeTrigger(ID_COLOR, x, y);
+        void setRGB(ObjEntry& e, RGB c) {
             e.set("7", std::to_string(c.r));
             e.set("8", std::to_string(c.g));
             e.set("9", std::to_string(c.b));
+        }
+
+        ObjEntry colorTrigger(double x, double y, int channel, RGB c, double duration, bool blending, double opacity) {
+            auto e = makeTrigger(ID_COLOR, x, y);
+            setRGB(e, c);
             e.set("10", num(duration));
             e.set("23", std::to_string(channel));
             if (blending) e.set("17", "1");
@@ -209,9 +230,7 @@ namespace deco {
 
         ObjEntry pulseTrigger(double x, double y, int channel, RGB c, double in, double hold, double out) {
             auto e = makeTrigger(ID_PULSE, x, y);
-            e.set("7", std::to_string(c.r));
-            e.set("8", std::to_string(c.g));
-            e.set("9", std::to_string(c.b));
+            setRGB(e, c);
             e.set("45", num(in));
             e.set("46", num(hold));
             e.set("47", num(out));
@@ -226,7 +245,17 @@ namespace deco {
             e.set("28", num(dx));
             e.set("29", num(dy));
             e.set("10", num(duration));
-            e.set("30", std::to_string(easing));
+            if (easing) e.set("30", std::to_string(easing));
+            e.set("51", std::to_string(group));
+            return e;
+        }
+
+        // Le groupe suit le joueur en X a une fraction de sa vitesse : effet de profondeur
+        ObjEntry parallaxTrigger(double x, double y, int group, double modX, double duration) {
+            auto e = makeTrigger(ID_MOVE, x, y);
+            e.set("58", "1");          // lock to player X
+            e.set("143", num(modX));   // mod X
+            e.set("10", num(duration));
             e.set("51", std::to_string(group));
             return e;
         }
@@ -236,6 +265,22 @@ namespace deco {
             e.set("68", num(degrees));
             e.set("10", num(duration));
             e.set("51", std::to_string(group));
+            return e;
+        }
+
+        ObjEntry alphaTrigger(double x, double y, int group, double opacity, double duration) {
+            auto e = makeTrigger(ID_ALPHA, x, y);
+            e.set("35", num(opacity));
+            e.set("10", num(duration));
+            e.set("51", std::to_string(group));
+            return e;
+        }
+
+        ObjEntry shakeTrigger(double x, double y, double strength, double interval, double duration) {
+            auto e = makeTrigger(ID_SHAKE, x, y);
+            e.set("75", num(strength));
+            e.set("84", num(interval));
+            e.set("10", num(duration));
             return e;
         }
 
@@ -253,12 +298,12 @@ namespace deco {
 
         std::mt19937 rng(opt.seed);
         auto randf = [&](double a, double b) {
+            if (b <= a) return a;
             return std::uniform_real_distribution<double>(a, b)(rng);
         };
         auto chance = [&](double p) { return randf(0, 1) < p; };
 
-        // Chaque generation pioche 2 ou 3 objets par categorie : un "theme"
-        // coherent, different a chaque fois.
+        // Un "theme" : 2 ou 3 objets par categorie, pour une deco coherente.
         auto pickTheme = [&](std::vector<Asset> const& list, size_t n) {
             std::vector<Asset> copy = list;
             std::shuffle(copy.begin(), copy.end(), rng);
@@ -270,23 +315,36 @@ namespace deco {
         };
 
         auto const palette = paletteFor(opt.style);
-        int const chGlow = opt.colorBase;
+        int const chContour = opt.colorBase;
         int const chParticle = opt.colorBase + 1;
-        int const chHanging = opt.colorBase + 2;
+        int const chStructure = opt.colorBase + 2;
         int const chShape = opt.colorBase + 3;
+        int const chDetail = opt.colorBase + 4;
         int const d = std::clamp(opt.density, 0, 2);
+        bool const pastel = opt.style == Style::Pastel;
 
         // --- Couleurs de depart ---
-        RGB glowColor = palette[0];
+        RGB contourColor = palette[0];
         RGB particleColor = mixWhite(palette[1], 0.35);
-        RGB hangingColor = scaleColor(palette[3], 0.45);
+        RGB structureColor = pastel ? mixWhite(palette[3], 0.3) : scaleColor(palette[3], 0.22);
         RGB shapeColor = palette[2];
-        res.startColors.push_back({chGlow, glowColor, true, 1.0});
+        RGB detailColor = pastel ? palette[2] : scaleColor(palette[0], 0.7);
+        res.startColors.push_back({chContour, contourColor, true, 1.0});
         res.startColors.push_back({chParticle, particleColor, true, 0.9});
-        res.startColors.push_back({chHanging, hangingColor, false, 1.0});
-        res.startColors.push_back({chShape, shapeColor, true, opt.style == Style::Pastel ? 0.45 : 0.3});
+        res.startColors.push_back({chStructure, structureColor, false, 1.0});
+        res.startColors.push_back({chShape, shapeColor, true, pastel ? 0.45 : 0.3});
+        res.startColors.push_back({chDetail, detailColor, false, 1.0});
 
-        // --- Analyse du gameplay ---
+        // --- Groupes ---
+        std::vector<int> freeGroups;
+        for (int g : opt.groups)
+            if (g > 0) freeGroups.push_back(g);
+        size_t nextGroup = 0;
+        auto takeGroup = [&]() { return nextGroup < freeGroups.size() ? freeGroups[nextGroup++] : 0; };
+        int const groupParticles = takeGroup();
+        int const groupShapes = takeGroup();
+
+        // --- Lecture du niveau ---
         Grid grid;
         {
             SourceObj const* ref = &src.front();
@@ -303,17 +361,46 @@ namespace deco {
         }
 
         std::set<Cell> occupied, solid;
-        double minX = 1e18, maxX = -1e18, minY = 1e18, maxY = -1e18;
+        double minX = 1e18, maxX = -1e18;
         for (auto const& o : src) {
             markCells(grid, o, occupied);
             if (o.kind == Kind::Solid) markCells(grid, o, solid);
             minX = std::min(minX, o.x - o.halfW);
             maxX = std::max(maxX, o.x + o.halfW);
-            minY = std::min(minY, o.y - o.halfH);
-            maxY = std::max(maxY, o.y + o.halfH);
         }
+        int const cx0 = grid.cx(minX), cx1 = grid.cx(maxX - 0.01);
 
-        // rangee du sol continu (si elle existe)
+        // Hauteur du gameplay pour chaque colonne, lissee sur les colonnes voisines :
+        // c'est la zone que la camera montre quand le joueur passe ici.
+        std::map<int, std::pair<int, int>> colRange; // colonne -> (plus bas, plus haut) occupe
+        for (auto const& c : occupied) {
+            auto it = colRange.find(c.first);
+            if (it == colRange.end()) colRange[c.first] = {c.second, c.second};
+            else {
+                it->second.first = std::min(it->second.first, c.second);
+                it->second.second = std::max(it->second.second, c.second);
+            }
+        }
+        int const WIN = 8;
+        std::map<int, std::pair<int, int>> band; // colonne -> zone visible (bas, haut)
+        for (int x = cx0 - 2; x <= cx1 + 2; ++x) {
+            int lo = 1 << 30, hi = -(1 << 30);
+            for (int k = x - WIN; k <= x + WIN; ++k) {
+                auto it = colRange.find(k);
+                if (it == colRange.end()) continue;
+                lo = std::min(lo, it->second.first);
+                hi = std::max(hi, it->second.second);
+            }
+            if (lo > hi) continue;
+            // l'ecran fait environ 10 blocs de haut : on garde une marge raisonnable
+            band[x] = {lo - 2, hi + 3};
+        }
+        auto inBand = [&](int x, int y) {
+            auto it = band.find(x);
+            return it != band.end() && y >= it->second.first && y <= it->second.second;
+        };
+
+        // plus basse case solide par colonne + detection d'un sol continu
         std::map<int, int> lowestSolid;
         for (auto const& c : solid) {
             auto it = lowestSolid.find(c.first);
@@ -324,8 +411,30 @@ namespace deco {
         int baseCount = 0;
         for (auto const& [col, row] : lowestSolid)
             if (row == baseRow) baseCount++;
-        bool hasGround = !lowestSolid.empty() &&
+        bool const hasGround = !lowestSolid.empty() &&
             baseCount >= std::max(3, (int)(lowestSolid.size() * 0.4));
+
+        // Cases deja prises par de la deco de premier plan (anti-superposition)
+        std::set<Cell> used;
+        auto cellsOf = [&](double x, double y, double w, double h) {
+            std::vector<Cell> cells;
+            double inset = 3.0;
+            int x0 = grid.cx(x - w / 2 + inset), x1 = grid.cx(x + w / 2 - inset);
+            int y0 = grid.cy(y - h / 2 + inset), y1 = grid.cy(y + h / 2 - inset);
+            for (int i = x0; i <= x1; ++i)
+                for (int j = y0; j <= y1; ++j) cells.push_back({i, j});
+            return cells;
+        };
+        auto isFree = [&](std::vector<Cell> const& cells, bool avoidGameplay) {
+            for (auto const& c : cells) {
+                if (used.count(c)) return false;
+                if (avoidGameplay && occupied.count(c)) return false;
+            }
+            return true;
+        };
+        auto reserve = [&](std::vector<Cell> const& cells) {
+            for (auto const& c : cells) used.insert(c);
+        };
 
         int const budget = opt.maxObjects;
         auto full = [&]() {
@@ -336,111 +445,243 @@ namespace deco {
             return false;
         };
 
-        // 1) Glow : halo lumineux derriere les blocs en bordure
-        if (opt.glow && !assets.glow.empty()) {
-            auto theme = pickTheme(assets.glow, 2);
-            int step = d == 0 ? 3 : (d == 1 ? 2 : 1);
+        // Groupes "apparition" : la deco est decoupee en tranches de 8 temps
+        double const beatTime = 60.0 / std::max(opt.bpm, 30);
+        double const beatUnits = opt.unitsPerSecond * beatTime;
+        double const chunkUnits = std::max(beatUnits * 8, CELL * 8);
+        std::vector<int> chunkGroups;
+        if (opt.entrance) {
+            int chunks = (int)std::ceil((maxX - minX) / chunkUnits) + 1;
+            for (int i = 0; i < chunks; ++i) {
+                int g = takeGroup();
+                if (!g) break;
+                chunkGroups.push_back(g);
+            }
+        }
+        std::set<int> usedChunkGroups;
+        auto entranceGroup = [&](double x) {
+            if (chunkGroups.empty()) return 0;
+            int idx = (int)std::floor((x - minX) / chunkUnits);
+            idx = std::clamp(idx, 0, (int)chunkGroups.size() - 1);
+            usedChunkGroups.insert(chunkGroups[idx]);
+            return chunkGroups[idx];
+        };
+
+        // 1) Contours lumineux : degrades colles aux bords exposes des blocs
+        if (opt.contours && !assets.glowEdge.empty()) {
+            auto theme = pickTheme(assets.glowEdge, 1);
+            auto const& a = theme.front();
+            double sx = CELL / std::max(a.w, 1.0);
+            double sy = std::clamp(18.0 / std::max(a.h, 1.0), 0.2, 2.0);
+            double gh = a.h * sy;
             for (auto const& c : solid) {
                 if (full()) break;
-                bool exposed = !solid.count({c.first, c.second + 1}) || !solid.count({c.first, c.second - 1}) ||
-                    !solid.count({c.first + 1, c.second}) || !solid.count({c.first - 1, c.second});
-                if (!exposed) continue;
-                if (((c.first % step) + step) % step != 0) continue;
-                auto const& a = pick(theme);
-                double scale = fitScale(a, CELL * (d == 2 ? 2.4 : 1.9), 0.2, 8.0);
-                res.objects.push_back(makeDeco(
-                    a.id, grid.centerX(c.first), grid.centerY(c.second), 0, scale,
-                    chGlow, 1 /* B2 */, -8, 0
-                ));
-                res.glow++;
+                struct Side { int dx, dy; double rot; bool enabled; };
+                Side sides[4] = {
+                    {0, 1, 0, true},          // dessus
+                    {0, -1, 180, d >= 1},     // dessous
+                    {-1, 0, 270, d >= 2},     // gauche
+                    {1, 0, 90, d >= 2},       // droite
+                };
+                for (auto const& s : sides) {
+                    if (!s.enabled) continue;
+                    Cell n{c.first + s.dx, c.second + s.dy};
+                    if (solid.count(n)) continue;
+                    if (!inBand(n.first, n.second)) continue;             // hors de l'ecran
+                    if (s.dy < 0 && hasGround && c.second == baseRow) continue; // sous le sol : invisible
+                    if (full()) break;
+                    double x = grid.centerX(c.first), y = grid.centerY(c.second);
+                    double off = CELL / 2 + gh / 2;
+                    x += s.dx * off;
+                    y += s.dy * off;
+                    res.objects.push_back(makeDeco(a.id, x, y, s.rot, sx, sy, chContour, B2, -6, {}));
+                    res.contours++;
+                }
             }
         }
 
-        // 2) Suspensions : objets qui pendent sous les plateformes flottantes
-        if (opt.hanging && !assets.hanging.empty()) {
-            auto theme = pickTheme(assets.hanging, 2);
-            double p = d == 0 ? 0.35 : (d == 1 ? 0.6 : 0.9);
+        // 2) Structure sous les plateformes
+        if (opt.structure) {
+            auto fillers = assets.filler.empty() ? std::vector<Asset>{} : pickTheme(assets.filler, 1);
+            auto hangs = assets.hanging.empty() ? std::vector<Asset>{} : pickTheme(assets.hanging, 2);
+            for (auto const& [col, low] : lowestSolid) {
+                if (full()) break;
+                if (hasGround && low == baseRow) continue;
+                auto bIt = band.find(col);
+                int visBottom = bIt == band.end() ? low - 4 : bIt->second.first;
+
+                // Y a-t-il du gameplay plus bas dans cette colonne (zone jouable) ?
+                bool playableBelow = false;
+                for (int y = low - 1; y >= visBottom; --y)
+                    if (occupied.count({col, y})) playableBelow = true;
+
+                if (!playableBelow && !fillers.empty()) {
+                    // vide en dessous : on prolonge la plateforme jusqu'en bas de l'ecran
+                    auto const& a = fillers.front();
+                    double sx = CELL / std::max(a.w, 1.0), sy = CELL / std::max(a.h, 1.0);
+                    for (int y = low - 1; y >= visBottom && !full(); --y) {
+                        Cell c{col, y};
+                        if (occupied.count(c) || used.count(c)) break;
+                        res.objects.push_back(makeDeco(a.id, grid.centerX(col), grid.centerY(y), 0, sx, sy,
+                            chStructure, B3, -4, {}));
+                        used.insert(c);
+                        res.structure++;
+                    }
+                }
+                else if (!hangs.empty()) {
+                    // zone jouable dessous : juste un detail qui pend, s'il y a de la place
+                    bool room = true;
+                    for (int k = 1; k <= 3; ++k)
+                        if (occupied.count({col, low - k})) room = false;
+                    if (!room || col % 2 != 0 || !chance(d == 0 ? 0.4 : (d == 1 ? 0.65 : 0.9))) continue;
+                    auto const& a = pick(hangs);
+                    double s = fitScale(a, CELL * 0.9, 0.2, 3.0);
+                    double h = std::max(a.h, 1.0) * s;
+                    double x = grid.centerX(col), y = grid.bottom(low) - h / 2;
+                    auto cells = cellsOf(x, y, a.w * s, h);
+                    if (!isFree(cells, true)) {
+                        res.skippedOverlap++;
+                        continue;
+                    }
+                    reserve(cells);
+                    res.objects.push_back(makeDeco(a.id, x, y, a.pointy ? 180 : 0, s, s, chStructure, B3, -3,
+                        {entranceGroup(x)}));
+                    res.structure++;
+                }
+            }
+            // les plafonds (pas la plus basse case) : details qui pendent, plus rares
+            if (!hangs.empty()) {
+                for (auto const& c : solid) {
+                    if (full()) break;
+                    if (solid.count({c.first, c.second - 1})) continue;
+                    auto it = lowestSolid.find(c.first);
+                    if (it != lowestSolid.end() && it->second == c.second) continue;
+                    if (!inBand(c.first, c.second - 1)) continue;
+                    bool room = true;
+                    for (int k = 1; k <= 3; ++k)
+                        if (occupied.count({c.first, c.second - k})) room = false;
+                    if (!room || c.first % 3 != 0 || !chance(d == 0 ? 0.25 : 0.45)) continue;
+                    auto const& a = pick(hangs);
+                    double s = fitScale(a, CELL * 0.8, 0.2, 3.0);
+                    double h = std::max(a.h, 1.0) * s;
+                    double x = grid.centerX(c.first), y = grid.bottom(c.second) - h / 2;
+                    auto cells = cellsOf(x, y, a.w * s, h);
+                    if (!isFree(cells, true)) {
+                        res.skippedOverlap++;
+                        continue;
+                    }
+                    reserve(cells);
+                    res.objects.push_back(makeDeco(a.id, x, y, a.pointy ? 180 : 0, s, s, chStructure, B3, -3,
+                        {entranceGroup(x)}));
+                    res.structure++;
+                }
+            }
+        }
+
+        // 3) Details poses sur le dessus des blocs (herbe...)
+        if (opt.details && !assets.topDetail.empty()) {
+            auto theme = pickTheme(assets.topDetail, 2);
+            double p = d == 0 ? 0.3 : (d == 1 ? 0.5 : 0.75);
             for (auto const& c : solid) {
                 if (full()) break;
-                if (hasGround && c.second == baseRow) continue;
-                if (solid.count({c.first, c.second - 1})) continue;
-                // il faut de la place dessous, pour ne pas encombrer un couloir
-                bool room = true;
-                for (int k = 1; k <= 3; ++k)
-                    if (occupied.count({c.first, c.second - k})) room = false;
-                if (!room || !chance(p)) continue;
+                Cell above{c.first, c.second + 1};
+                if (occupied.count(above) || used.count(above)) continue;
+                if (!chance(p)) continue;
                 auto const& a = pick(theme);
-                double scale = fitScale(a, CELL * 0.95, 0.2, 3.0);
-                double h = std::max(a.h, 1.0) * scale;
-                double topEdge = grid.oy + c.second * CELL; // bas de la plateforme
-                res.objects.push_back(makeDeco(
-                    a.id, grid.centerX(c.first), topEdge - h / 2.0,
-                    a.pointy ? 180 : 0, scale, chHanging, -1 /* B3 */, -4, 0
-                ));
-                res.hanging++;
+                double s = std::clamp(CELL / std::max(a.w, 1.0), 0.2, 2.0);
+                double h = std::max(a.h, 1.0) * s;
+                if (h > CELL * 0.9) s *= CELL * 0.9 / h, h = CELL * 0.9;
+                double x = grid.centerX(c.first) + randf(-3, 3);
+                double y = grid.bottom(above.second) + h / 2 - 1;
+                used.insert(above);
+                res.objects.push_back(makeDeco(a.id, x, y, 0, s, s, chDetail, B2, -1,
+                    {entranceGroup(x)}));
+                res.details++;
             }
         }
 
-        // 3) Formes de fond : grands objets en arriere-plan (B4)
-        if (opt.shapes && !assets.shape.empty()) {
-            auto theme = pickTheme(assets.shape, 3);
-            double step = CELL * (d == 0 ? 9 : (d == 1 ? 6 : 4));
-            for (double x = minX; x <= maxX + 1; x += step) {
-                if (full()) break;
-                auto const& a = pick(theme);
-                double scale = fitScale(a, randf(90, 200), 0.3, 12.0);
-                res.objects.push_back(makeDeco(
-                    a.id,
-                    x + randf(-step * 0.3, step * 0.3),
-                    randf(minY - 2 * CELL, maxY + 3 * CELL),
-                    std::round(randf(0, 360)), scale,
-                    chShape, -3 /* B4 */, -20, opt.groupShapes
-                ));
-                res.shapes++;
-            }
-        }
-
-        // 4) Particules : petits objets dans l'air, jamais colles au gameplay
-        if (opt.particles && !assets.particle.empty()) {
-            auto theme = pickTheme(assets.particle, 3);
-            double p = d == 0 ? 0.04 : (d == 1 ? 0.08 : 0.15);
-            int cx0 = grid.cx(minX) - 1, cx1 = grid.cx(maxX) + 1;
-            int cy0 = grid.cy(minY), cy1 = grid.cy(maxY) + 3;
+        // 4) Particules dans l'air, seulement dans la zone visible et sans se chevaucher
+        if (opt.particles && (!assets.particle.empty() || !assets.sparkle.empty())) {
+            auto parts = assets.particle.empty() ? std::vector<Asset>{} : pickTheme(assets.particle, 3);
+            auto sparks = assets.sparkle.empty() ? std::vector<Asset>{} : pickTheme(assets.sparkle, 2);
+            double p = d == 0 ? 0.04 : (d == 1 ? 0.08 : 0.14);
             auto nearGameplay = [&](int x, int y) {
                 for (int dx = -1; dx <= 1; ++dx)
                     for (int dy = -1; dy <= 1; ++dy)
                         if (occupied.count({x + dx, y + dy})) return true;
                 return false;
             };
-            for (int x = cx0; x <= cx1 && !full(); ++x) {
-                auto it = lowestSolid.find(x);
-                int floorRow = it == lowestSolid.end() ? cy0 - 1 : it->second;
-                for (int y = cy0; y <= cy1; ++y) {
-                    if (y <= floorRow) continue;
-                    if (nearGameplay(x, y)) continue;
+            for (int x = cx0 - 1; x <= cx1 + 1 && !full(); ++x) {
+                auto bIt = band.find(x);
+                if (bIt == band.end()) continue;
+                auto lowIt = lowestSolid.find(x);
+                for (int y = bIt->second.first; y <= bIt->second.second; ++y) {
+                    if (lowIt != lowestSolid.end() && y <= lowIt->second) continue; // pas dans le sol
+                    if (nearGameplay(x, y) || used.count({x, y})) continue;
                     if (!chance(p)) continue;
                     if (full()) break;
-                    auto const& a = pick(theme);
-                    double scale = fitScale(a, randf(8, 18), 0.1, 3.0);
-                    res.objects.push_back(makeDeco(
-                        a.id,
-                        grid.centerX(x) + randf(-8, 8),
-                        grid.centerY(y) + randf(-8, 8),
-                        std::round(randf(0, 360)), scale,
-                        chParticle, 1 /* B2 */, -2, opt.groupParticles
-                    ));
+                    bool animated = !sparks.empty() && (parts.empty() || chance(0.2));
+                    auto const& a = animated ? pick(sparks) : pick(parts);
+                    double s = animated ? fitScale(a, randf(18, 28), 0.1, 3.0) : fitScale(a, randf(8, 16), 0.1, 3.0);
+                    double px = grid.centerX(x) + randf(-6, 6);
+                    double py = grid.centerY(y) + randf(-6, 6);
+                    used.insert({x, y});
+                    std::vector<int> groups = {groupParticles, entranceGroup(px)};
+                    res.objects.push_back(makeDeco(a.id, px, py, std::round(randf(0, 360)), s, s,
+                        chParticle, B2, -2, groups));
                     res.particles++;
                 }
             }
         }
 
-        // --- Triggers : places au-dessus de la section, ils se declenchent
-        //     quand le joueur passe a leur hauteur en X ---
-        double const beatTime = 60.0 / std::max(opt.bpm, 30);
-        double const beatUnits = opt.unitsPerSecond * beatTime;
-        double const trigY = maxY + 4 * CELL;
+        // 5) Grandes formes de fond, dans la hauteur visible, espacees entre elles
+        struct Placed { double x, y, r; };
+        std::vector<Placed> placedShapes;
+        if (opt.shapes && !assets.shape.empty()) {
+            auto theme = pickTheme(assets.shape, 3);
+            double step = CELL * (d == 0 ? 10 : (d == 1 ? 7 : 5));
+            // avec l'effet de profondeur, le fond avance avec le joueur : on le place un peu plus tot
+            double span = (maxX - minX) * (opt.parallax ? 0.8 : 1.0);
+            for (double x = minX; x <= minX + span + 1 && !full(); x += step) {
+                int col = grid.cx(x);
+                auto bIt = band.find(std::clamp(col, cx0, cx1));
+                if (bIt == band.end()) continue;
+                double lo = grid.bottom(bIt->second.first), hi = grid.bottom(bIt->second.second + 1);
+                double height = hi - lo;
+                for (int tries = 0; tries < 6; ++tries) {
+                    auto const& a = pick(theme);
+                    double target = std::min(randf(80, 170), height * 0.7);
+                    double s = fitScale(a, target, 0.2, 12.0);
+                    double r = std::max(a.w, a.h) * s / 2;
+                    double sx = x + randf(-step * 0.35, step * 0.35);
+                    double sy = randf(lo + r * 0.5, hi - r * 0.5);
+                    bool ok = true;
+                    for (auto const& p : placedShapes) {
+                        double dd = std::hypot(p.x - sx, p.y - sy);
+                        if (dd < (p.r + r) * 0.8) ok = false;
+                    }
+                    if (!ok) {
+                        res.skippedOverlap++;
+                        continue;
+                    }
+                    placedShapes.push_back({sx, sy, r});
+                    res.objects.push_back(makeDeco(a.id, sx, sy, std::round(randf(0, 360)), s, s,
+                        chShape, B4, -20, {groupShapes}));
+                    res.shapes++;
+                    break;
+                }
+            }
+        }
+
+        // --- Triggers : places au-dessus de la section ---
+        int topRow = -(1 << 30);
+        for (auto const& [x, b] : band) topRow = std::max(topRow, b.second);
+        double const trigY = grid.bottom(topRow + 4);
         double const startX = minX;
         double const endX = maxX;
+        double const sectionTime = (endX - startX) / opt.unitsPerSecond;
+        int row = 0;
+        auto rowY = [&](int r) { return trigY + r * CELL; };
         auto addTrigger = [&](ObjEntry e) {
             if (full()) return false;
             res.objects.push_back(std::move(e));
@@ -448,44 +689,71 @@ namespace deco {
             return true;
         };
 
-        // 5) Animations synchronisees sur la musique
-        if (opt.animations) {
-            // pulse sur chaque temps (glow), plus fort sur le 1er temps de chaque mesure
+        // 6) Effets en rythme
+        if (opt.beatFx) {
             int beat = 0;
             for (double x = startX; x <= endX; x += beatUnits, ++beat) {
                 bool bar = beat % 4 == 0;
-                if (opt.glow && res.glow > 0) {
-                    if (!addTrigger(pulseTrigger(x, trigY, chGlow, mixWhite(glowColor, bar ? 0.8 : 0.5),
+                if (res.contours > 0) {
+                    if (!addTrigger(pulseTrigger(x, rowY(0), chContour, mixWhite(contourColor, bar ? 0.8 : 0.5),
                         0.0, 0.04, beatTime * (bar ? 0.8 : 0.5)))) break;
                 }
                 if (bar && res.particles > 0) {
-                    if (!addTrigger(pulseTrigger(x, trigY + CELL, chParticle, {255, 255, 255},
-                        0.0, 0.05, beatTime * 1.5))) break;
+                    if (!addTrigger(pulseTrigger(x, rowY(1), chParticle, {255, 255, 255}, 0.0, 0.05, beatTime * 1.5))) break;
                 }
-                if (bar && res.shapes > 0 && d >= 1) {
-                    if (!addTrigger(pulseTrigger(x, trigY + 2 * CELL, chShape, mixWhite(shapeColor, 0.4),
-                        0.0, 0.05, beatTime * 2.0))) break;
+                if (bar && res.shapes > 0) {
+                    if (!addTrigger(pulseTrigger(x, rowY(2), chShape, mixWhite(shapeColor, 0.4), 0.0, 0.05, beatTime * 2.0))) break;
                 }
             }
-            // les particules flottent : monte / descend toutes les 2 temps
-            if (opt.groupParticles > 0 && res.particles > 0) {
+            if (groupParticles > 0 && res.particles > 0) {
                 bool up = true;
                 for (double x = startX; x <= endX; x += beatUnits * 2) {
-                    if (!addTrigger(moveTrigger(x, trigY + 3 * CELL, opt.groupParticles,
-                        0, up ? 10 : -10, beatTime * 2, 13 /* SineInOut */))) break;
+                    if (!addTrigger(moveTrigger(x, rowY(3), groupParticles, 0, up ? 10 : -10, beatTime * 2, 13))) break;
                     up = !up;
                 }
             }
-            // les formes de fond tournent lentement : 90 degres toutes les 8 temps
-            if (opt.groupShapes > 0 && res.shapes > 0) {
+            if (groupShapes > 0 && res.shapes > 0) {
                 for (double x = startX; x <= endX; x += beatUnits * 8) {
-                    if (!addTrigger(rotateTrigger(x, trigY + 4 * CELL, opt.groupShapes,
-                        chance(0.5) ? 90 : -90, beatTime * 8))) break;
+                    if (!addTrigger(rotateTrigger(x, rowY(4), groupShapes, chance(0.5) ? 45 : -45, beatTime * 8))) break;
                 }
             }
         }
+        row = 5;
 
-        // 6) Degrades : les couleurs glissent d'une teinte a l'autre le long du niveau
+        // 7) Fond qui defile plus lentement que le joueur (profondeur)
+        if (opt.parallax && groupShapes > 0 && res.shapes > 0) {
+            addTrigger(parallaxTrigger(startX, rowY(row), groupShapes, 0.25, sectionTime + 2.0));
+        }
+        row++;
+
+        // 8) Flash du fond + tremblement de camera sur les temps forts
+        if (opt.flash) {
+            int every = d == 0 ? 32 : (d == 1 ? 16 : 8);
+            for (double x = startX; x <= endX; x += beatUnits * every) {
+                RGB flashColor = mixWhite(palette[0], 0.6);
+                if (!addTrigger(pulseTrigger(x, rowY(row), CH_BG, flashColor, 0.0, 0.03, 0.35))) break;
+                if (!addTrigger(shakeTrigger(x, rowY(row + 1), d == 2 ? 2.0 : 1.2, 0.03, 0.25))) break;
+            }
+        }
+        row += 2;
+
+        // 9) Apparition : la deco de chaque tranche arrive en fondu en remontant
+        if (opt.entrance && !usedChunkGroups.empty()) {
+            double hideX = startX - 3 * CELL;
+            double ahead = 330.0; // la deco apparait un peu avant d'entrer a l'ecran
+            for (size_t i = 0; i < chunkGroups.size(); ++i) {
+                int g = chunkGroups[i];
+                if (!usedChunkGroups.count(g)) continue;
+                if (!addTrigger(alphaTrigger(hideX, rowY(row), g, 0.0, 0.0))) break;
+                if (!addTrigger(moveTrigger(hideX, rowY(row + 1), g, 0, -12, 0.0, 0))) break;
+                double showX = std::max(hideX + CELL, minX + i * chunkUnits - ahead);
+                if (!addTrigger(alphaTrigger(showX, rowY(row + 2), g, 1.0, 0.5))) break;
+                if (!addTrigger(moveTrigger(showX, rowY(row + 3), g, 0, 12, 0.5, 3 /* EaseOut */))) break;
+            }
+        }
+        row += 4;
+
+        // 10) Degrades : les couleurs glissent d'une teinte a l'autre le long du niveau
         if (opt.gradients) {
             double span = beatUnits * 8;
             double dur = beatTime * 8;
@@ -493,22 +761,22 @@ namespace deco {
             for (double x = startX; x <= endX; x += span, ++i) {
                 RGB g = palette[i % palette.size()];
                 RGB s = palette[(i + 2) % palette.size()];
-                if (res.glow > 0 && !addTrigger(colorTrigger(x, trigY + 5 * CELL, chGlow, g, dur, true, 1.0))) break;
-                if (res.particles > 0 && !addTrigger(colorTrigger(x, trigY + 6 * CELL, chParticle, mixWhite(g, 0.35), dur, true, 0.9))) break;
-                if (res.shapes > 0 && !addTrigger(colorTrigger(x, trigY + 7 * CELL, chShape, s, dur, true, opt.style == Style::Pastel ? 0.45 : 0.3))) break;
+                if (res.contours > 0 && !addTrigger(colorTrigger(x, rowY(row), chContour, g, dur, true, 1.0))) break;
+                if (res.particles > 0 && !addTrigger(colorTrigger(x, rowY(row + 1), chParticle, mixWhite(g, 0.35), dur, true, 0.9))) break;
+                if (res.shapes > 0 && !addTrigger(colorTrigger(x, rowY(row + 2), chShape, s, dur, true, pastel ? 0.45 : 0.3))) break;
             }
-            // fond et sol : versions tres sombres de la palette (pastel : claires)
             double bgSpan = beatUnits * 16;
             int j = 0;
             for (double x = startX; x <= endX; x += bgSpan, ++j) {
                 RGB base = palette[j % palette.size()];
-                RGB bg = opt.style == Style::Pastel ? mixWhite(base, 0.55) : scaleColor(base, 0.18);
-                RGB ground = opt.style == Style::Pastel ? mixWhite(base, 0.3) : scaleColor(base, 0.3);
-                if (!addTrigger(colorTrigger(x, trigY + 8 * CELL, CH_BG, bg, beatTime * 16, false, 1.0))) break;
-                if (!addTrigger(colorTrigger(x, trigY + 9 * CELL, CH_GROUND, ground, beatTime * 16, false, 1.0))) break;
+                RGB bg = pastel ? mixWhite(base, 0.55) : scaleColor(base, 0.18);
+                RGB ground = pastel ? mixWhite(base, 0.3) : scaleColor(base, 0.3);
+                if (!addTrigger(colorTrigger(x, rowY(row + 3), CH_BG, bg, beatTime * 16, false, 1.0))) break;
+                if (!addTrigger(colorTrigger(x, rowY(row + 4), CH_GROUND, ground, beatTime * 16, false, 1.0))) break;
             }
         }
 
+        (void)T1;
         return res;
     }
 }

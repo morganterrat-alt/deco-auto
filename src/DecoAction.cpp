@@ -129,10 +129,6 @@ ApplyResult applyDeco(EditorUI* ui, CCArray* selection, deco::Options opt) {
     }
 
     auto const& assets = getDecoCatalog(opt.style);
-    if (assets.glow.empty() && assets.particle.empty() && assets.hanging.empty() && assets.shape.empty()) {
-        out.message = "Aucun objet de deco pour ce style.";
-        return out;
-    }
 
     // Positions au format chaine (comme Ctrl+C), pour placer la deco
     // dans le meme espace que le copier / coller du jeu.
@@ -195,13 +191,16 @@ ApplyResult applyDeco(EditorUI* ui, CCArray* selection, deco::Options opt) {
         return out;
     }
 
-    // Groupes libres pour animer particules et formes
-    if (opt.animations) {
+    // Groupes libres pour les animations (particules, fond, apparition par tranches)
+    if (opt.beatFx || opt.parallax || opt.entrance) {
         std::unordered_set<int> taken;
-        opt.groupParticles = ui->m_editorLayer->getNextFreeGroupID(taken);
-        taken.insert(opt.groupParticles);
-        opt.groupShapes = ui->m_editorLayer->getNextFreeGroupID(taken);
-        if (opt.groupShapes == opt.groupParticles) opt.groupShapes = opt.groupParticles + 1;
+        opt.groups.clear();
+        for (int i = 0; i < deco::MAX_GROUPS; ++i) {
+            int g = ui->m_editorLayer->getNextFreeGroupID(taken);
+            if (g <= 0 || taken.count(g)) break;
+            taken.insert(g);
+            opt.groups.push_back(g);
+        }
     }
 
     opt.seed = (unsigned)std::time(nullptr) ^ (unsigned)(src.size() * 2654435761u);
@@ -251,7 +250,7 @@ ApplyResult applyDeco(EditorUI* ui, CCArray* selection, deco::Options opt) {
     out.stats = res;
     out.message = fmt::format(
         "{} deco + {} effets ajoutes{}",
-        res.glow + res.hanging + res.particles + res.shapes,
+        res.contours + res.structure + res.details + res.particles + res.shapes,
         res.triggers,
         res.capped ? " (limite atteinte)" : ""
     );

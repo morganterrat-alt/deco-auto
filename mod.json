@@ -5,16 +5,16 @@
 	},
 	"id": "ozyx.deco-auto",
 	"name": "Deco Auto",
-	"version": "v2.2.0",
+	"version": "v3.0.0",
 	"developer": "Ozyx Studio",
-	"description": "Genere la deco, les couleurs et les effets en rythme autour de ton gameplay dans l'editeur.",
+	"description": "Lit ton gameplay et genere autour la deco, les couleurs et les effets en rythme.",
 	"dependencies": {
 		"geode.node-ids": ">=v1.24.0"
 	},
 	"settings": {
 		"color-base": {
 			"name": "Premier canal de couleur",
-			"description": "La deco utilise 4 canaux a partir de celui-ci (par defaut 50 glow, 51 particules, 52 suspensions, 53 formes). Change-le si ton niveau utilise deja ces canaux.",
+			"description": "La deco utilise 5 canaux a partir de celui-ci (par defaut 50 contours, 51 particules, 52 structure, 53 formes, 54 details). Change-le si ton niveau utilise deja ces canaux.",
 			"type": "int",
 			"default": 50,
 			"min": 1,
@@ -32,7 +32,7 @@
 			"name": "Limite d'objets par generation",
 			"description": "Securite pour eviter de surcharger le niveau (deco + triggers).",
 			"type": "int",
-			"default": 4000,
+			"default": 5000,
 			"min": 50,
 			"max": 20000
 		}

@@ -1,4 +1,4 @@
-# Deco Auto v2 : mod Geometry Dash (Windows)
+# Deco Auto v3 : mod Geometry Dash (Windows)
 
 Mod Geode qui genere la deco autour du gameplay dans l'editeur de niveaux, avec des indications.
 Fait pour Geometry Dash 2.2091 et Geode 6.1.0.
@@ -26,23 +26,34 @@ Si la pastille est rouge, ouvre le run, copie le message d'erreur et renvoie-le 
 ## 3. Utiliser le mod
 
 1. Dans l'editeur, selectionne la partie de gameplay a decorer (blocs, pics...).
-2. Clique sur le bouton vert **Deco** en haut a gauche (a cote d'Annuler / Refaire).
-3. Choisis un style : **Neon**, **Sombre**, **Pastel** ou **Demon** (plus dense).
-4. Regle le **BPM** de ta musique et la **vitesse** de cette partie (0.5x a 4x) pour que les effets tombent en rythme.
-5. Active ou coupe les couches : Glow, Suspensions, Particules, Formes de fond, Effets musique, Degrades.
-6. Clique sur **Generer**. La deco creee reste selectionnee : Suppr ou Ctrl+Z pour l'enlever. Chaque generation pioche d'autres objets.
+2. Clique sur le bouton vert **Deco** en haut a gauche.
+3. Choisis un style : **Neon**, **Sombre**, **Pastel** ou **Demon**.
+4. Active ou coupe les couches de **Deco** (colonne de gauche) et les **Effets** (colonne de droite).
+5. Regle la **densite**, la **vitesse** de la section et le **BPM** de la musique.
+6. Clique sur **Generer**. Ctrl+Z enleve tout.
 
-La premiere ouverture de la fenetre peut prendre une seconde : le mod fait la liste des objets de deco du jeu.
+### Comment le mod place la deco
 
-### Ce que le mod cree
+- Il lit les blocs colonne par colonne et calcule la zone que la camera montre a chaque endroit : la deco reste dans cette zone.
+- Contours lumineux colles aux bords visibles des blocs.
+- Structure : sous une plateforme au-dessus du vide, il prolonge vers le bas ; s'il y a du gameplay dessous, il met seulement une chaine ou une epine qui pend.
+- Details (herbe, petits objets) poses sur le dessus des blocs.
+- Particules dans l'air, jamais collees au gameplay, une seule par case.
+- Grandes formes de fond espacees entre elles.
 
-- Uniquement des objets que le jeu classe en **Decoration** : pas de hitbox, ils ne peuvent pas tuer le joueur.
-- Des triggers au-dessus de la section : pulses sur chaque temps, particules qui flottent, formes qui tournent, couleurs qui changent en degrade (deco, fond et sol).
-- Les couleurs de depart des canaux 50 a 53 sont reglees automatiquement selon le style. Ctrl+Z ne les remet pas a zero : modifie-les dans le menu Color si besoin.
+### Effets
+
+- Pulses sur chaque temps, particules qui flottent, formes qui tournent.
+- Fond en profondeur : les formes de fond defilent plus lentement que le joueur.
+- Flash du fond + tremblement de camera sur les temps forts.
+- Apparition animee : la deco arrive en fondu en remontant quand le joueur approche.
+- Degrades de couleurs sur la deco, le fond et le sol.
+
+Les couleurs de depart des canaux 50 a 54 sont reglees selon le style (Ctrl+Z ne les annule pas : modifie-les dans le menu Color).
 
 ### Reglages du mod
 
-Menu Geode > Deco Auto > reglages : premier canal de couleur (si 50 a 53 sont deja utilises), BPM par defaut, limite d'objets.
+Menu Geode > Deco Auto > reglages : premier canal de couleur (si 50 a 54 sont deja utilises), BPM par defaut, limite d'objets.
 
 ## A savoir
 

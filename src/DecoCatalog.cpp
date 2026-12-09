@@ -7,21 +7,11 @@
 
 using namespace geode::prelude;
 
-// Pourquoi une liste fixe : les versions 2.0 et 2.1 essayaient de reconnaitre la
-// deco en creant chaque objet et en lisant son type. Mais un objet cree hors du
-// niveau n'a pas encore son type (il est regle quand le niveau le charge), donc
-// rien n'etait reconnu. Ici on utilise directement les IDs des objets "d_..."
-// (decoration) du jeu, verifies dans la table ID -> image de GD 2.2081 / 2.2091.
+// Objets de deco choisis a la main pour chaque style. Tous sont des objets
+// "d_..." (decoration) de la table ID -> image de GD 2.2081 / 2.2091 : ils n'ont
+// pas de hitbox. On ne lit dans le jeu que la taille de leur image.
 
 namespace {
-    // Glows / degrades lumineux (d_gradient, d_gradient_b, d_gradient_c)
-    const std::vector<int> GLOWS = {
-        503, 504, 505, 1273, 1274, 1291,
-        1009, 1010, 1271, 1272, 1292,
-        1011, 1012, 1013, 1269, 1270, 1293,
-    };
-
-    // Objets pointus (pics et epines de deco) : retournes quand ils pendent
     const std::vector<int> POINTY = {
         18, 19, 20, 21,                     // d_spikes
         123, 124, 125, 126, 127, 128,       // d_thorn
@@ -31,39 +21,53 @@ namespace {
     };
 
     struct StyleIds {
-        std::vector<int> particle;
-        std::vector<int> hanging;
-        std::vector<int> shape;
+        std::vector<int> glowEdge, filler, hanging, topDetail, particle, sparkle, shape;
     };
 
     StyleIds idsFor(deco::Style style) {
+        // objets animes par le jeu : anneaux qui clignotent, boules qui tournent, anneaux qui s'effacent
+        std::vector<int> sparkles = {1019, 1020, 1021, 375, 376, 377, 378, 1831, 1832, 1833, 1834};
         switch (style) {
             case deco::Style::Neon:
                 return {
-                    {1764, 1765, 1766, 1767, 1768, 236, 497},          // petites boules, cercles
-                    {106, 107, 498, 499, 110, 237, 238, 239},          // chaines
-                    {1525, 1526, 1527, 1528, 997, 998, 999, 1000,      // carres, anneaux
-                     1058, 1059, 1060, 1061, 1752},                    // spirales
+                    {503},                                              // degrade droit
+                    {916, 917},                                         // blocs blancs (colores)
+                    {106, 107, 498, 499, 110, 237, 238, 239},           // chaines
+                    {940, 941, 942},                                    // petits details
+                    {1764, 1765, 1766, 1767, 1768, 236, 497},           // petites boules, cercles
+                    sparkles,
+                    {1525, 1526, 1527, 1528, 997, 998, 999, 1000, 1058, 1059, 1060, 1061, 1752},
                 };
             case deco::Style::Sombre:
                 return {
-                    {50, 51, 52, 53, 54, 1764, 1765},                  // boules
-                    {123, 124, 125, 126, 127, 128, 18, 19, 20, 21},    // epines, pics
-                    {85, 86, 87, 97, 137, 138, 139,                    // engrenages, roues
-                     154, 155, 156, 180, 181, 182},                    // roues a pics
+                    {1011},
+                    {113, 114, 115},                                    // briques
+                    {123, 124, 125, 126, 127, 128, 18, 19, 20, 21},     // epines, pics
+                    {406, 407, 408},                                    // herbe
+                    {50, 51, 52, 53, 54, 1764, 1765},
+                    {375, 376, 377, 378},
+                    {85, 86, 87, 97, 137, 138, 139, 154, 155, 156, 180, 181, 182},
                 };
             case deco::Style::Pastel:
                 return {
+                    {503},
+                    {916, 917},
+                    {237, 238, 239, 240, 241},
+                    {406, 407, 408, 414, 906, 940, 941, 942},           // herbe et fleurs
                     {1764, 1765, 1766, 1767, 1768, 50, 51, 52, 236, 497},
-                    {237, 238, 239, 240, 241},                         // chaines legeres
-                    {48, 49, 129, 130, 131, 222, 223, 224, 936, 937, 938}, // nuages
+                    {1831, 1832, 1833, 1834},
+                    {48, 49, 129, 130, 131, 222, 223, 224, 936, 937, 938},
                 };
             case deco::Style::Demon:
             default:
                 return {
-                    {150, 1764, 1765, 1766, 236},                      // croix, boules
-                    {18, 19, 20, 21, 123, 124, 125, 151, 152, 153},    // pics, epines
-                    {154, 155, 156, 1019, 1020, 1021, 85, 86, 87},     // roues a pics, anneaux
+                    {503, 1011},
+                    {916, 917},
+                    {18, 19, 20, 21, 123, 124, 125, 151, 152, 153},
+                    {940, 941, 942},
+                    {150, 1764, 1765, 1766, 236},
+                    {1019, 1020, 1021, 1831, 1832},
+                    {154, 155, 156, 85, 86, 87, 419, 420},
                 };
         }
     }
@@ -74,7 +78,7 @@ namespace {
         return false;
     }
 
-    // Taille du sprite de l'objet (lue une fois dans le jeu)
+    // Taille de l'image de l'objet (lue une fois dans le jeu)
     deco::Asset makeAsset(int id) {
         static std::map<int, deco::Asset> cache;
         if (auto it = cache.find(id); it != cache.end()) return it->second;
@@ -100,14 +104,14 @@ namespace {
     deco::Assets build(deco::Style style) {
         deco::Assets out;
         auto ids = idsFor(style);
-        fill(out.glow, GLOWS);
-        fill(out.particle, ids.particle);
+        fill(out.glowEdge, ids.glowEdge);
+        fill(out.filler, ids.filler);
         fill(out.hanging, ids.hanging);
+        fill(out.topDetail, ids.topDetail);
+        fill(out.particle, ids.particle);
+        fill(out.sparkle, ids.sparkle);
         fill(out.shape, ids.shape);
-        log::info(
-            "Catalogue deco style {} : {} glows, {} particules, {} suspensions, {} formes",
-            (int)style, out.glow.size(), out.particle.size(), out.hanging.size(), out.shape.size()
-        );
+        log::info("Catalogue deco style {} pret", (int)style);
         return out;
     }
 }
