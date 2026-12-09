@@ -1,0 +1,64 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091"
+	},
+	"id": "ozyx.deco-auto",
+	"name": "Deco Auto",
+	"version": "v1.0.0",
+	"developer": "Ozyx Studio",
+	"description": "Genere automatiquement la deco autour de ton gameplay dans l'editeur, avec des conseils.",
+	"dependencies": {
+		"geode.node-ids": ">=v1.24.0"
+	},
+	"settings": {
+		"color-base": {
+			"name": "Premier canal de couleur",
+			"description": "La deco utilise 4 canaux a partir de celui-ci (par defaut 50, 51, 52, 53). Regle leurs couleurs dans le menu Color de l'editeur.",
+			"type": "int",
+			"default": 50,
+			"min": 1,
+			"max": 996
+		},
+		"deco-group": {
+			"name": "Groupe de la deco",
+			"description": "Groupe ajoute a toute la deco generee pour la selectionner ou l'animer facilement. 0 = aucun groupe.",
+			"type": "int",
+			"default": 0,
+			"min": 0,
+			"max": 9999
+		},
+		"particle-id": {
+			"name": "ID des particules",
+			"description": "ID de l'objet utilise pour les petites particules flottantes. Trouve un ID dans l'editeur (bouton Info sur un objet) pour changer le style.",
+			"type": "int",
+			"default": 1,
+			"min": 1,
+			"max": 9999
+		},
+		"pillar-id": {
+			"name": "ID des piliers",
+			"description": "ID du bloc utilise pour remplir sous les plateformes.",
+			"type": "int",
+			"default": 1,
+			"min": 1,
+			"max": 9999
+		},
+		"shape-id": {
+			"name": "ID des formes de fond",
+			"description": "ID de l'objet utilise pour les grandes formes en arriere-plan.",
+			"type": "int",
+			"default": 1,
+			"min": 1,
+			"max": 9999
+		},
+		"max-objects": {
+			"name": "Limite d'objets par generation",
+			"description": "Securite pour eviter de surcharger le niveau.",
+			"type": "int",
+			"default": 3000,
+			"min": 50,
+			"max": 20000
+		}
+	}
+}
